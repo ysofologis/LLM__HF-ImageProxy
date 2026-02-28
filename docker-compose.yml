@@ -1,0 +1,64 @@
+version: "3.8"
+
+services:
+  huggingface-inference-proxy:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: hf-inference-proxy
+    ports:
+      - "8000:8000"
+    environment:
+      - HF_TOKEN=${HF_TOKEN}
+      - HF_MODEL=${HF_MODEL:-Tongyi-MAI/Z-Image-Turbo:fastest}
+      - HOST=0.0.0.0
+      - PORT=8000
+      - RELOAD=${RELOAD:-false}
+    volumes:
+      # Mount image_generations.py for live editing outside container
+      - ./image_generations.py:/app/image_generations.py
+      # Mount main.py for live editing
+      - ./main.py:/app/main.py
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+# Development profile with hot reload enabled
+x-dev-config: &dev-config
+  environment:
+    - HF_TOKEN=${HF_TOKEN}
+    - HF_MODEL=${HF_MODEL:-Tongyi-MAI/Z-Image-Turbo:fastest}
+    - HOST=0.0.0.0
+    - PORT=8000
+    - RELOAD=true
+  volumes:
+    - ./image_generations.py:/app/image_generations.py
+    - ./main.py:/app/main.py
+  command:
+    ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+profiles:
+  default:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: hf-inference-proxy
+    ports:
+      - "8000:8000"
+    environment:
+      - HF_TOKEN=${HF_TOKEN}
+      - HF_MODEL=${HF_MODEL:-Tongyi-MAI/Z-Image-Turbo:fastest}
+    volumes:
+      - ./image_generations.py:/app/image_generations.py
+      - ./main.py:/app/main.py
+    restart: unless-stopped
